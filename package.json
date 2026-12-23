@@ -1,0 +1,24 @@
+{
+  "name": "figure-h8",
+  "version": "0.1.0",
+  "description": "Figure H8. A figure skating fighting game on the Madness Engine.",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "node --test \"test/**/*.test.js\""
+  },
+  "dependencies": {
+    "@fontsource/barlow-condensed": "^5.3.1",
+    "@fontsource/limelight": "^5.2.5",
+    "madness-engine": "github:h1ddenpr0cess20/madness-engine#f03fa954861478b58f83a3cf6fd1f8196c33b59b"
+  },
+  "devDependencies": {
+    "vite": "^7.1.0"
+  }
+}
