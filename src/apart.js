@@ -177,6 +177,35 @@ export function tidy(me, girth) {
   }
 }
 
+/** `v`, turned by the rotation vector `w`. */
+export const about = (v, w) => { const a = size(w); if (a < 1e-9) return v; const k = w.map((x) => x / a), c = Math.cos(a); return add(add(v.map((x) => x * c), cross(k, v), Math.sin(a)), k, dot(k, v) * (1 - c)); };
+
+/** A baton, as thick as it is and a little air. */
+const ROD = 0.022;
+/**
+ * Which way a rod held in her hand `S` (L or R) points, so that it is in nobody she is: `at` where she holds it, `dir` the way her
+ * thumb points, `ends` how far it goes behind her hand (less than 0) and ahead. It turns in her fist, from `was`, the turn it
+ * was given last time (null for a new start), no further than it must.
+ * @returns {{ dir: number[], turn: number[] }} The way it points, and the turn that took it there, a rotation vector.
+ */
+export function carry(me, girth, S, at, dir, ends, was = null) {
+  const hers = capsules(me, girth).filter((c) => c.part !== `arm${S}` && c.part !== `fore${S}`);
+  let now = was ? about(dir, was) : dir;
+  // (The worst of it first, a bit too far each time, or it settles between two of them.)
+  for (let round = 0; round < 40; round++) {
+    const rod = { a: add(at, now, ends[0]), b: add(at, now, ends[1]), ra: ROD, rb: ROD };
+    let worst = null;
+    for (const q of hers) { const hit = into(rod, q); if (hit && hit.deep > (worst?.deep ?? 5e-4)) worst = hit; }
+    if (!worst) break;
+    const far = sub(worst.at, at), along = dot(worst.way, now), way = sub(worst.way, now.map((v) => v * along)), l = size(way), side = l > 0.05 ? way.map((v) => v / l) : cross(now, Math.abs(now[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0]);
+    // (What is right at her hand is not to be got out of by turning.)
+    if (size(far) < 0.03) break;
+    now = about(now, cross(now, side).map((v) => v * Math.sign(dot(far, now)) * Math.min(0.3, worst.deep * 1.1 / size(far) / Math.max(0.3, l))));
+  }
+  const w = cross(dir, now), l = size(w), a = Math.atan2(l, dot(dir, now));
+  return { dir: now, turn: l > 1e-9 ? w.map((v) => v * a / l) : [0, 0, 0] };
+}
+
 // What was done to her last time is where the next begins: or the way out of a tangle is one side this frame and the other
 // side the next, and her hands jump between them. Each is how far one bone was turned, in the space of the one it hangs from.
 const GIVES = ['spine', 'armL', 'foreL', 'armR', 'foreR', 'thighL', 'thighR'];
