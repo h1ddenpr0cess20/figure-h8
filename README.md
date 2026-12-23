@@ -112,7 +112,7 @@ npm test
 npm run build
 ```
 
-- `npm test` runs the unit tests: the cast and the save, the judges, the rules of a bout, whole bouts headless, posing two skaters together, and keeping two bodies out of each other.
+- `npm test` runs the unit tests: the cast and the save, the judges, the rules of a bout, whole bouts headless, posing two skaters together, keeping two bodies out of each other, and keeping a costume on the outside of whoever is in it.
 - `node tools/sim.mjs random random 300 senior` plays computer-controlled bouts headless and reports how they went.
 - `node tools/portraits.mjs` takes the cast's portraits again, from a running dev server.
 - `node tools/bake-crowd.mjs` bakes the crowd and the judges again.

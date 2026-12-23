@@ -19,11 +19,12 @@ globalThis.Image = function Image() {
 
 const GFX = await import('madness-engine/gfx');
 const { createFigureSkater } = await import('madness-engine/people/figure-skater');
-const { alone, clasp, girthOf, part } = await import('./apart.js');
+const { about, alone, carry, clasp, girthOf, part } = await import('./apart.js');
+const { tailor } = await import('./tailor.js');
 
 let player = null, rival = null, baton = null, version = 0;
 const known = new Map(), sent = new Map(), spare = [];
-let ids = 0, layout = [], whole = null, girth = null;
+let ids = 0, layout = [], whole = null, girth = null, fit = () => {};
 
 /** What a material is, as plain data; its pictures go once each. */
 async function material(m) {
@@ -102,6 +103,14 @@ function measure() {
   return girthOf(player.skeleton, clothes, steel);
 }
 
+/** What she has on, as it was cut: posed with every bone as it was made, which is how tailor.js wants it. */
+function fitting() {
+  player.pose({ clip: 'idle', t: 0, time: 0, settle(k) { for (let i = 0; i < k.matrices.length; i++) k.matrices[i] = i % 12 % 5 ? 0 : 1; } });
+  const pieces = [];
+  player.group.traverse((o) => { if (o.isMesh && o.visible) pieces.push({ name: o.name, position: o.geometry.getAttribute('position').array, normal: o.geometry.getAttribute('normal').array, index: o.geometry.index?.array ?? [] }); });
+  return tailor(pieces);
+}
+
 /** The baton: a foot and a half of somebody else's problem. Everybody has one, for when she needs it. */
 function takeBaton() {
   baton = new GFX.Group();
@@ -114,13 +123,21 @@ function takeBaton() {
   baton.matrixAutoUpdate = false;
   player.group.children[0].add(baton);
 }
-/** In her hand `S` (L or R), across the palm: the way her thumb points. */
-function grip(S) {
+/** How the baton was last turned in her hand to keep it off her, as the hand sees it; whose hand, and when. */
+let held = null;
+/** In her hand `S` (L or R), across the palm: the way her thumb points, or as near as leaves it out of her own face. */
+function grip(S, clock) {
   const { index, matrices: M, pivots } = player.skeleton, i = index.get(`hand${S}`), o = i * 12, A = pivots[i], B = pivots[index.get(`middle1${S}`)];
   const p = [0, 1, 2].map((c) => A[c] + (B[c] - A[c]) * 0.92);
   p[0] -= (S === 'L' ? 1 : -1) * 0.022;
   const at = [0, 4, 8].map((r) => M[o + r] * p[0] + M[o + r + 1] * p[1] + M[o + r + 2] * p[2] + M[o + r + 3]);
-  baton.matrix.set(M[o], M[o + 1], M[o + 2], at[0], M[o + 4], M[o + 5], M[o + 6], at[1], M[o + 8], M[o + 9], M[o + 10], at[2], 0, 0, 0, 1);
+  const out = (v) => [0, 4, 8].map((r) => M[o + r] * v[0] + M[o + r + 1] * v[1] + M[o + r + 2] * v[2]), back = (v) => [0, 1, 2].map((c) => M[o + c] * v[0] + M[o + 4 + c] * v[1] + M[o + 8 + c] * v[2]);
+  // (It eases back to where her thumb points, and does not jump there.)
+  const dt = clock - (held?.clock ?? 0), was = held?.S === S && dt >= 0 && dt < 0.25 ? out(held.turn.map((v) => v * Math.exp(-6 * dt))) : null;
+  const { turn } = carry(player.skeleton, girth, S, at, out([0, 0, 1]), [-0.06, 0.546], was);
+  held = { S, clock, turn: back(turn) };
+  const [x, y, z] = [[1, 0, 0], [0, 1, 0], [0, 0, 1]].map((v) => about(out(v), turn));
+  baton.matrix.set(x[0], y[0], z[0], at[0], x[1], y[1], z[1], at[1], x[2], y[2], z[2], at[2], 0, 0, 0, 1);
 }
 
 /**
@@ -135,8 +152,10 @@ async function make(create, tries = 4) {
 async function build({ design }) {
   player = await make(() => createFigureSkater(GFX, design));
   girth = measure();
+  fit = fitting();
   takeBaton();
   player.pose({ clip: 'ready', time: 0 });
+  fit();
   await sync('built', { clips: player.clips, skeleton: { names: player.skeleton.names, pivots: player.skeleton.pivots }, height: player.height, girth });
 }
 
@@ -195,6 +214,7 @@ async function pose({ state, freeze, root, bend, aim, down, clock, foe, pair, ba
     }
     was = one.now;
   } });
+  fit();
   let size = 0;
   for (const m of layout) size += m.geometry.getAttribute('position').array.length * 2;
   let out = spare.pop();
@@ -206,7 +226,7 @@ async function pose({ state, freeze, root, bend, aim, down, clock, foe, pair, ba
     for (const name of ['position', 'normal']) { const a = m.geometry.getAttribute(name).array; all.set(a, o); o += a.length; }
   }
   const body = player.group.children[0], hand = armed && (state.side === 'left' && state.clip === 'whack' ? 'L' : 'R');
-  if (hand) grip(hand);
+  if (hand) grip(hand, clock);
   postMessage({ op: 'posed', version, points: out, matrices: player.skeleton.matrices.slice(), root, pair: pair?.turn ?? 0, body: [body.position.y, body.scale.x], baton: hand ? baton.matrix.elements.slice() : null }, [out]);
 }
 

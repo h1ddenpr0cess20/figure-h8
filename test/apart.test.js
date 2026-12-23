@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { clasp, girthOf, part, settle, through, tidy } from '../src/apart.js';
+import { carry, clasp, girthOf, part, settle, through, tidy } from '../src/apart.js';
 
 /** A skater of nothing but bones, arms down, `z` out in front of where she stands. */
 const PIVOTS = {
@@ -78,4 +78,17 @@ test('in a death spiral each has the other by the hand, and nobody’s arm is an
   clasp(a, b, 1);
   assert.ok(gap() < 0.03, `${was} to ${gap()}`);
   for (const f of [a, b]) for (const [n, from] of Object.entries(FROM)) assert.ok(Math.abs(apart(joint(f.skeleton, n), joint(f.skeleton, from)) - apart(PIVOTS[n], PIVOTS[from])) < 1e-4, n);
+});
+
+test('a baton is held out of her own face, and left alone when it is clear', () => {
+  const s = bones(), at = [-0.25, 1.35, 0.25], ends = [-0.06, 0.546], into = [0.55, 0.55, -0.35], l = Math.hypot(...into), dir = into.map((v) => v / l), head = [0, 1.68, 0];
+  const near = (d) => Math.min(...Array.from({ length: 60 }, (_, i) => apart(at.map((v, c) => v + d[c] * (ends[0] + (ends[1] - ends[0]) * i / 59)), head)));
+  assert.ok(near(dir) < 0.1, `it was in it: ${near(dir)}`);
+  const { dir: now, turn } = carry(s, GIRTH, 'R', at, dir, ends);
+  assert.ok(near(now) > 0.118, `${near(dir)} to ${near(now)}`);
+  assert.ok(Math.abs(Math.hypot(...now) - 1) < 1e-6);
+  // From where it was left, it stays there.
+  assert.ok(apart(carry(s, GIRTH, 'R', at, dir, ends, turn).dir, now) < 1e-6);
+  const clear = carry(s, GIRTH, 'R', at, [-1, 0, 0], ends);
+  assert.deepEqual([clear.dir, clear.turn], [[-1, 0, 0], [0, 0, 0]]);
 });
