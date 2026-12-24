@@ -16,7 +16,7 @@
   "dependencies": {
     "@fontsource/barlow-condensed": "^5.3.1",
     "@fontsource/limelight": "^5.2.5",
-    "madness-engine": "github:h1ddenpr0cess20/madness-engine#f03fa954861478b58f83a3cf6fd1f8196c33b59b"
+    "madness-engine": "github:h1ddenpr0cess20/madness-engine#e22503a6578ecbd41b9cefa22e9e251da0756e69"
   },
   "devDependencies": {
     "vite": "^7.1.0"
