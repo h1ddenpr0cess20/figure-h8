@@ -23,6 +23,8 @@ npm run dev
 
 Medium and High add color grading, bloom and sharpening. High adds contact shadows. Low skips those effects. Slaps, blade kicks and landings move with the skaters in the stereo field as you turn the camera.
 
+137 recorded calls cover all 15 skaters, from the opening glide to the judges’ decision. The announcer can call a blade clash, a death spiral, a lace repair or a specific finisher. Calls rotate across rematches and the music dips briefly under each line. In Options, set **Announcer** to zero to keep just the rink sounds and music. **Effects** controls the whole rink mix, including the announcer.
+
 ## The cast
 
 Twelve of the fifteen skaters are available from the start.

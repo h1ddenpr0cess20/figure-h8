@@ -109,7 +109,7 @@ const game = {
   applySettings() {
     const s = save.settings, g = graphics();
     setPicture(stage.renderer, s.graphics);
-    sound.setVolume('music', s.music); sound.setVolume('sfx', s.sfx);
+    sound.setVolume('music', s.music); sound.setVolume('sfx', s.sfx); sound.announcer.setVolume(s.announcer);
     fx.shine(s.sequins); rink.reflect(g.mirror);
     const ratio = params.has('lowres') ? 1 : Math.min(globalThis.devicePixelRatio || 1, g.pixelRatio);
     if (stage.renderer.getPixelRatio() !== ratio) stage.renderer.setPixelRatio(ratio);
@@ -203,6 +203,7 @@ function nextUp() {
 let fight = null, paused = false, order = 0;
 /** `keep`: the ice stays as they left it. */
 function leaveFight(keep = false) {
+  sound.announcer.stop();
   order++;
   if (fight) { unlink(...fight.bodies.map((b) => b.skater)); for (const b of fight.bodies) { b.done(); roster.release(b.entry); } barn.cards(null); }
   fight = null; paused = false; stage.shake = 0;
@@ -268,6 +269,7 @@ const pick = (list) => list[Math.floor(Math.random() * list.length)];
 
 function onEvent(name, d) {
   if (!fight) return;
+  sound.announcer.event(name, d);
   const { match: m, fighters, bodies, cfg } = fight;
   if (d?.a && d?.b) bodyOf(d.b).blow = way(d.a, d.b);
   switch (name) {
@@ -429,6 +431,7 @@ function show(o) { hud.show(false); const s = S.resultsScreen(game, o); open(s);
 function pause() {
   if (!fight || fight.over || paused) return;
   paused = true;
+  sound.announcer.stop();
   sound.heat(0.1);
   const resume = () => { paused = false; open(null); };
   open(S.pauseScreen(game, { onResume: resume, onRestart: run ? null : () => startFight(fight.cfg), onQuit: () => game.mainMenu() }));
@@ -483,6 +486,7 @@ function stepFight(dt, took) {
     const told = sides.map((s, i) => (fight.over ? NONE : s.control === 'p1' ? (vs?.one ?? p1).intent() : s.control === 'p2' ? vs?.two?.intent() ?? NONE : s.brain(dt * scale * m.scale, fighters[1 - i], m)));
     const g = m.update(dt * scale, told);
     if (!fight) return;
+    sound.announcer.update(m);
     for (const d of [...fight.due]) if ((d.s -= dt) <= 0) { fight.due.splice(fight.due.indexOf(d), 1); d.f(); }
     // Within reach of each other they are posed as one, so nothing of either is in the other. (In a death spiral, hand in
     // hand and no more; let go, each is on her own.)
