@@ -67,7 +67,7 @@ export function createSkater(GFX, { design = {} }) {
     }
     for (const a of add) {
       const g = new GFX.BufferGeometry();
-      for (const [name, size] of [['position', 3], ['normal', 3], ['uv', 2]]) if (a[name]) g.setAttribute(name, new GFX.BufferAttribute(a[name], size));
+      for (const [name, size] of [['position', 3], ['normal', 3], ['uv', 2], ['color', 3]]) if (a[name]) g.setAttribute(name, new GFX.BufferAttribute(a[name], size));
       if (a.index) g.setIndex(new GFX.BufferAttribute(a.index, 1));
       g.boundingSphere = new GFX.Sphere(new GFX.Vector3(0, 1, 0), 3);
       const look = material(a.material), mesh = new GFX.Mesh(g, look), twin = new GFX.Mesh(g, look);
@@ -138,7 +138,8 @@ export function createSkater(GFX, { design = {} }) {
     if (d.version === version) {
       const all = new Float32Array(d.points);
       let o = 0;
-      for (const { mesh } of order) {
+      for (const { mesh, twin } of order) {
+        if (mesh.name === 'mouth') mesh.visible = twin.visible = d.mouth;
         for (const name of ['position', 'normal']) {
           const a = mesh.geometry.getAttribute(name), n = a.count * 3;
           a.array = all.subarray(o, o + n);

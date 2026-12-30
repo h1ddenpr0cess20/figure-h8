@@ -53,3 +53,24 @@ test('the half of a pose that comes in after the next bout has begun is nobodyâ€
   a.s.pose({}, at(5)); a.answer();
   assert.equal(a.s.stood.root[0], 5);
 });
+
+test('the skater and reflection share vertex colors and follow the jaw together', async () => {
+  const s = createSkater(GFX, {}), worker = made.at(-1);
+  const color = new Float32Array([0.7, 0.4, 0.1, 0.6, 0.3, 0.2, 0.1, 0.1, 0.1]);
+  const mouth = {
+    id: 1, name: 'mouth', position: new Float32Array(9), normal: new Float32Array(9), color,
+    material: { id: 1, type: 'MeshStandardMaterial', set: { vertexColors: true } }, renderOrder: 0,
+  };
+  worker.onmessage({ data: { op: 'built', version: 1, skeleton: { pivots: [] }, add: [mouth], order: [1], remove: [] } });
+  await s.ready;
+  for (const open of [true, false, true]) {
+    worker.onmessage({ data: { op: 'posed', version: 1, points: new ArrayBuffer(18 * 4), root: at(0), body: [0, 1], mouth: open } });
+    for (const group of [s.group, s.mirror]) {
+      const mesh = group.getObjectByName('mouth');
+      assert.equal(mesh.visible, open);
+      assert.equal(mesh.geometry.getAttribute('color').itemSize, 3);
+      assert.deepEqual(mesh.geometry.getAttribute('color').array, color);
+    }
+  }
+  s.dispose();
+});

@@ -58,7 +58,7 @@ export function selectScreen(game, { title, startId, onPick, onBack, two = false
   draw();
   const step = (by) => { index = (index + by + CAST.length) % CAST.length; game.sound.move(); draw(); };
   return {
-    el: h('div', { class: 'screen' }, head(title, two ? null : purse(save)), h('div', { class: 'cols' }, grid, info), h('div', { class: 'foot shade', html: `${esc(note)} <span class="keys">${kbd(game.label('start', player))} pick ${kbd(game.label('back', player))} back</span>` })),
+    el: h('div', { class: 'screen selection' }, head(title, two ? null : purse(save)), h('div', { class: 'cols' }, grid, info), h('div', { class: 'foot shade', html: `${esc(note)} <span class="keys">${kbd(game.label('start', player))} pick ${kbd(game.label('back', player))} back</span>` })),
     dim: true,
     nav(dir) { const cols = getComputedStyle(grid).gridTemplateColumns.split(' ').length || 4; step({ left: -1, right: 1, up: -cols, down: cols }[dir]); },
     press(name) { if (name === 'start') { pick(); return true; } if (name === 'back') { game.sound.back(); onBack(); return true; } return false; },

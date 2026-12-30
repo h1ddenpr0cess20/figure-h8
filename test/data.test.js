@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
+import { MARK_COLORS, MARK_LIMITS, MARKS } from 'madness-engine/people/hero/marks';
+import { HERO_BEARDS } from 'madness-engine/people/hero/beard';
+import { BODY_ART } from 'madness-engine/people/hero/creator';
 import { FIGURE_SKATER_COLORS, FIGURE_SKATER_GEAR } from 'madness-engine/people/figure-skater';
 import { FIGURE_PLAYS } from 'madness-engine/people/figure/plays';
 import { CAST, castById, isUnlocked, words } from '../src/cast.js';
@@ -20,7 +23,6 @@ test('everyone in the cast is whole', () => {
     for (const k of [...c.kit.jump, ...c.kit.spin]) assert.ok(TRICKS[k], `${c.id}: ${k}`);
     assert.ok(c.kit.called && words(c).them, c.id);
     for (const [k, v] of Object.entries(c.design.gear)) assert.ok(FIGURE_SKATER_GEAR[k]?.includes(v), `${c.id}: ${k} ${v}`);
-    for (const k of Object.keys(c.design.colors)) if (!['Skin', 'Hair'].includes(k)) assert.ok(k in FIGURE_SKATER_COLORS, `${c.id}: the color of ${k}`);
     assert.ok(existsSync(new URL(`../public/portraits/${c.id}.webp`, import.meta.url)), `${c.id} has a portrait`);
   }
   assert.equal(castById('nobody'), CAST[0]);
@@ -77,4 +79,33 @@ test('finishers are paid for in roses', () => {
   s.roses = 999;
   buy(s, f);
   assert.equal(s.roses, 999, 'and only once');
+});
+
+test('the creator accepts the colors, marks, and jewelry of every skater', () => {
+  for (const { id, design } of CAST) {
+    for (const [k, v] of Object.entries(design.colors)) {
+      assert.ok(['Skin', 'Hair'].includes(k) || k in MARK_COLORS || k in FIGURE_SKATER_COLORS, `${id}: the color of ${k}`);
+      assert.match(v, /^#[0-9a-f]{6}$/i);
+    }
+    if (design.beard) assert.ok(HERO_BEARDS.includes(design.beard), id);
+    for (const [k, options] of Object.entries(MARKS)) if (design[k]) assert.ok(options.includes(design[k]), id);
+    for (const [k, [lo, hi]] of Object.entries(MARK_LIMITS)) {
+      const v = design.features[k];
+      if (v != null) assert.ok(v >= lo && v <= hi, `${id}: ${k}`);
+    }
+    for (const [kind, [, validate]] of Object.entries(BODY_ART)) {
+      for (const [spot, v] of Object.entries(design[kind] ?? {})) assert.doesNotThrow(() => validate(spot, v), id);
+    }
+  }
+});
+
+test('the new skaters can start immediately and resume from a save', () => {
+  for (const id of ['baptiste', 'kerr', 'vega']) {
+    const c = castById(id);
+    assert.equal(c.id, id);
+    assert.ok(isUnlocked(c, 0));
+    const s = checkSave({ ...freshSave(), fighter: id, champions: [id] });
+    assert.equal(s.fighter, id);
+    assert.deepEqual(s.champions, [id]);
+  }
 });

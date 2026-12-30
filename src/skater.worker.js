@@ -17,6 +17,7 @@ globalThis.Image = function Image() {
   return c;
 };
 
+const { expressionOf } = await import('madness-engine/people/human/face');
 const GFX = await import('madness-engine/gfx');
 const { createFigureSkater } = await import('madness-engine/people/figure-skater');
 const { about, alone, carry, clasp, girthOf, part } = await import('./apart.js');
@@ -24,6 +25,7 @@ const { tailor } = await import('./tailor.js');
 
 let player = null, rival = null, baton = null, version = 0;
 const known = new Map(), sent = new Map(), spare = [];
+let mouth = null, expression = 'neutral';
 let ids = 0, layout = [], whole = null, girth = null, fit = () => {};
 
 /** What a material is, as plain data; its pictures go once each. */
@@ -52,7 +54,10 @@ async function sync(op, more = {}) {
   const add = [], now = new Set();
   layout = [];
   const all = [];
-  player.group.traverse((o) => { if (o.isMesh && o.visible) all.push(o); });
+  player.group.traverse((o) => {
+    if (o.isMesh && o.name === 'mouth') mouth = o;
+    if (o.isMesh && (o.visible || o === mouth)) all.push(o);
+  });
   for (const mesh of all) {
     const on = baton && isIn(mesh, baton);
     // (A picture repainted is a new mesh as far as the page knows.)
@@ -63,7 +68,7 @@ async function sync(op, more = {}) {
       known.set(key, id);
       const g = mesh.geometry, read = (name) => g.getAttribute(name)?.array.slice() ?? null;
       const mine = on ? relative(mesh, baton) : null;
-      add.push({ id, name: mesh.name, baton: Boolean(on), at: mine, castShadow: mesh.castShadow, receiveShadow: mesh.receiveShadow, renderOrder: mesh.renderOrder, material: await material(mesh.material), position: read('position'), normal: read('normal'), uv: read('uv'), index: g.index?.array.slice() ?? null });
+      add.push({ id, name: mesh.name, baton: Boolean(on), at: mine, castShadow: mesh.castShadow, receiveShadow: mesh.receiveShadow, renderOrder: mesh.renderOrder, material: await material(mesh.material), position: read('position'), normal: read('normal'), uv: read('uv'), color: read('color'), index: g.index?.array.slice() ?? null });
     }
     now.add(id);
     if (!on) layout.push(mesh);
@@ -185,9 +190,19 @@ const ENOUGH = Symbol('as far as the bones');
 let was = null, then = 0;
 /** What she does with her hands where they are meant to be: on her own blade, her own face, or the ice. */
 const loose = new Set(['biellmann', 'layback', 'scratch', 'lace', 'sob', 'blowkiss', 'guillotine', 'headbutt', 'sitspin', 'fall', 'down', 'getup', 'cover']);
+// The engine holds a face until it changes. Only change it on the way into a new expression.
+const emotions = {
+  hit: 'pain', hitlow: 'pain', spiraled: 'surprise', dizzy: 'tired', fall: 'pain', down: 'sadness', getup: 'strain',
+  sob: 'grief', lace: 'worry', bow: 'pride', blowkiss: 'smirk', win: 'joy',
+};
 async function pose({ state, freeze, root, bend, aim, down, clock, foe, pair, back, armed }) {
   if (back) spare.push(back);
   if (freeze) player.freeze();
+  const next = emotions[state.clip] ?? 'neutral';
+  if (next !== expression) {
+    player.face(expressionOf(next, 0.8));
+    expression = next;
+  }
   place(player.group, root);
   player.group.updateMatrixWorld(true);
   const frame = player.group.children[0], asked = { ...state, ...(foe && aim && { foe: stand(foe) }) };
@@ -215,6 +230,8 @@ async function pose({ state, freeze, root, bend, aim, down, clock, foe, pair, ba
     was = one.now;
   } });
   fit();
+  // The engine only builds the teeth and tongue the first time the jaw opens.
+  if (!mouth && player.group.children[0].children.some((o) => o.name === 'mouth')) await sync('changed');
   let size = 0;
   for (const m of layout) size += m.geometry.getAttribute('position').array.length * 2;
   let out = spare.pop();
@@ -227,7 +244,7 @@ async function pose({ state, freeze, root, bend, aim, down, clock, foe, pair, ba
   }
   const body = player.group.children[0], hand = armed && (state.side === 'left' && state.clip === 'whack' ? 'L' : 'R');
   if (hand) grip(hand, clock);
-  postMessage({ op: 'posed', version, points: out, matrices: player.skeleton.matrices.slice(), root, pair: pair?.turn ?? 0, body: [body.position.y, body.scale.x], baton: hand ? baton.matrix.elements.slice() : null }, [out]);
+  postMessage({ op: 'posed', version, mouth: !!mouth?.visible, points: out, matrices: player.skeleton.matrices.slice(), root, pair: pair?.turn ?? 0, body: [body.position.y, body.scale.x], baton: hand ? baton.matrix.elements.slice() : null }, [out]);
 }
 
 const jobs = {

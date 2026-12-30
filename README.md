@@ -21,7 +21,11 @@ npm run dev
 - **The Choreographer**: finishers, paid for in roses.
 - **Options**: difficulty, periods to win, period length, volume, sequins, screen shake and graphics.
 
+Medium and High add color grading, bloom and sharpening. High adds contact shadows. Low skips those effects. Slaps, blade kicks and landings move with the skaters in the stereo field as you turn the camera.
+
 ## The cast
+
+Twelve of the fifteen skaters are available from the start.
 
 | Skater | Title | Club | Standing still | At speed | Big number |
 | --- | --- | --- | --- | --- | --- |
@@ -34,6 +38,9 @@ npm run dev
 | Hildy Eisenhauer | The Resurfacer | Alpenglühen | Spinning Blade Kick | Snowplow | Edelweiss, Reprise |
 | Lupe Santacruz | La Cuchilla | Club Relámpago | Spinning Blade Kick | Butterfly Blades | La Última Función |
 | Lance Fontaine | Showtime | Las Vegas On Ice | Spinning Blade Kick | Butterfly Blades | Viva Las Twizzles |
+| Odette Baptiste | The Second Line | Crescent City Ice | Illusion Kick | Triple Axe Kick | Parade Route |
+| Kit Kerr | The B-Side | Sideways SC | Illusion Kick | Butterfly Blades | Tape Hiss |
+| Rafa Vega | The Catch | Pacific Pairs | Spinning Blade Kick | Snowplow | Plus One |
 
 Met by winning the Grand Prix:
 
