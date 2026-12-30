@@ -58,7 +58,7 @@ export async function createBarn(GFX, scene, { full = 1 } = {}) {
   {
     const p = [], n = [], i = [], path = round(back - 0.03, 0.6), all = path.at(-1).s;
     for (let k = 0; k < 22; k++) { const s = (k + 0.5) * all / 22, a = along(path, s - 1.1), b = along(path, s + 1.1), o = p.length / 3; for (const q of [a, b]) for (const y of [backY - 0.3, backY + 1.9]) { p.push(q.x, y, q.z); n.push(q.nx, 0, q.nz); } i.push(o, o + 1, o + 2, o + 1, o + 3, o + 2); }
-    put(new GFX.Mesh(geometry(GFX, { p, n, i }), new GFX.MeshBasicMaterial({ name: 'doors', color: new GFX.Color('#c8924e') })));
+    put(new GFX.Mesh(geometry(GFX, { p, n, i }), new GFX.MeshBasicMaterial({ name: 'doors', color: new GFX.Color('#765339') })));
   }
   // Aisles: lit edges to the steps, every so far.
   const AISLE = 9.2;
@@ -74,7 +74,7 @@ export async function createBarn(GFX, scene, { full = 1 } = {}) {
   const blocks = new Map();
   const blockOf = (q, name) => { const key = `${name} ${Math.floor((Math.atan2(q.z * 1.6, q.x) + Math.PI) / (Math.PI / 5))}`; if (!blocks.has(key)) blocks.set(key, { fans: [], seats: [], name, x: 0, z: 0 }); return blocks.get(key); };
   for (const t of tiers) {
-    const all = t.path.at(-1).s, n = Math.floor(all / 0.56), level = t.name === 'upper' ? 'high' : t.r < 3 ? 'near' : 'far';
+    const all = t.path.at(-1).s, n = Math.floor(all / 0.62), level = t.name === 'upper' ? 'high' : t.r < 3 ? 'near' : 'far';
     for (let k = 0; k < n; k++) {
       const s = (k + 0.5) * all / n, q = along(t.path, s), bank = blockOf(q, t.name);
       if ((s / all * Math.round(all / AISLE)) % 1 < 1.2 / AISLE) continue;
@@ -84,7 +84,7 @@ export async function createBarn(GFX, scene, { full = 1 } = {}) {
       bank.seats.push([q.x, t.y, q.z, yaw]);
       if (rand() > (t.name === 'upper' ? 0.8 : 0.94) * full) continue;
       const u = rand();
-      bank.fans.push({ at: [q.x + q.nx * 0.05, t.y, q.z + q.nz * 0.05, yaw + rand(-0.25, 0.25)], who: u < 0.42 ? 'man' : u < 0.7 ? 'capped' : 'woman', level, tint: FANS[Math.floor(rand(0, FANS.length))], bright: rand(0.3, 0.52) * (t.name === 'upper' ? 0.6 : 1 - t.r * 0.022), size: rand(0.93, 1.06), keen: rand(), stand: rand() < 0.55 ? 'cheer' : 'yell' });
+      bank.fans.push({ at: [q.x + q.nx * 0.05, t.y, q.z + q.nz * 0.05, yaw + rand(-0.25, 0.25)], who: u < 0.32 ? 'varsity' : u < 0.62 ? 'henley' : 'knit', level, tint: FANS[Math.floor(rand(0, FANS.length))], bright: rand(0.26, 0.44) * (t.name === 'upper' ? 0.48 : 1 - t.r * 0.036), tone: rand(0.45, 1.2), size: rand(0.9, 1.035), keen: rand(), stand: rand() < 0.55 ? 'cheer' : 'yell' });
     }
   }
   const color = new GFX.Color(), groups = [];
@@ -104,13 +104,17 @@ export async function createBarn(GFX, scene, { full = 1 } = {}) {
       const meshes = {};
       for (const [pose, order] of [[stand, fans], ['sit', [...fans].reverse()]]) for (const part of ['top', 'rest']) {
         const m = new GFX.InstancedMesh(people.get(`${who} ${pose} ${level} ${part}`), crowdMat[part], fans.length);
-        for (const f of order) { color.set(f.tint); const k = f.bright; m.add(...f.at, f.size, part === 'top' ? [color.r * k * 1.15, color.g * k * 1.15, color.b * k * 1.15] : [k * 1.9, k * 1.7, k * 1.6]); }
+        for (const f of order) {
+          color.set(f.tint);
+          const k = f.bright, skin = k * f.tone;
+          m.add(...f.at, f.size, part === 'top' ? [color.r * k, color.g * k, color.b * k] : [skin * 1.18, skin, skin * 0.94]);
+        }
         m.update();
         // (The first fan up is the first drawn standing, and the last drawn sitting.)
         block.add(m);
         (meshes[pose === 'sit' ? 'sit' : 'up'] ??= []).push(m);
       }
-      parts.push({ fans, ...meshes, beat: rand(0, 7), pace: rand(7.5, 10) });
+      parts.push({ fans, ...meshes, beat: rand(0, 7), pace: rand(7.5, 10), response: rand(3.5, 10), energy: 0.2 });
     }
     groups.push({ ...b, block, parts });
   }
@@ -261,13 +265,13 @@ export async function createBarn(GFX, scene, { full = 1 } = {}) {
         g.block.visible = !(outside && d < 24 && (g.name === 'lower' || eye.y > 5));
         if (!g.block.visible) continue;
         for (const p of g.parts) {
-          let up = 0;
-          // (Sorted by how keen they are: everyone keener than this is up.)
-          const edge = noise * noise * 1.05;
+          // A big hit raises the sound immediately. Let sections get to their feet at different speeds.
+          p.energy += (noise - p.energy) * (1 - Math.exp(-dt * p.response));
+          const edge = p.energy * p.energy * 1.05;
           let lo = 0, hi = p.fans.length;
           while (lo < hi) { const m = (lo + hi) >> 1; if (p.fans[m].keen < edge) lo = m + 1; else hi = m; }
-          up = lo;
-          for (const m of p.up) { m.count = up; m.visible = up > 0; m.position.y = Math.max(0, Math.sin(time * p.pace + p.beat)) * 0.1 * noise; }
+          const up = lo;
+          for (const m of p.up) { m.count = up; m.visible = up > 0; m.position.y = Math.max(0, Math.sin(time * p.pace + p.beat)) * 0.075 * p.energy; }
           for (const m of p.sit) { m.count = p.fans.length - up; m.visible = m.count > 0; m.position.y = 0.012 * Math.sin(time * 2.1 + p.beat); }
         }
       }

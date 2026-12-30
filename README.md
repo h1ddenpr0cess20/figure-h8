@@ -122,7 +122,7 @@ npm run build
 - `npm test` runs the unit tests: the cast and the save, the judges, the rules of a bout, whole bouts headless, posing two skaters together, keeping two bodies out of each other, and keeping a costume on the outside of whoever is in it.
 - `node tools/sim.mjs random random 300 senior` plays computer-controlled bouts headless and reports how they went.
 - `node tools/portraits.mjs` takes the cast's portraits again, from a running dev server.
-- `node tools/bake-crowd.mjs` bakes the crowd and the judges again.
+- `node tools/bake-crowd.mjs` regenerates the animated spectators, judges and coaches from the skater models.
 - `?renderer=webgl` forces WebGL 2; `?lowres` draws at one pixel per CSS pixel.
 
 Each skater is posed in a worker of her own. Within reach of each other the two workers trade poses first, and both work out how two bodies can stand there without either being in the other (`src/apart.js`).
