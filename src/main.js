@@ -15,6 +15,7 @@ import '@fontsource/barlow-condensed/latin-800-italic.css';
 import * as GFX from 'madness-engine/gfx';
 import { createStage } from 'madness-engine/stage';
 
+import { createPace } from './pace.js';
 import { createBarn } from './barn.js';
 import { createBody } from './body.js';
 import { FIGHT_VIEW, createCamera } from './camera.js';
@@ -24,7 +25,7 @@ import { createBrain } from './ai.js';
 import { NONE, createFighter } from './fighter.js';
 import { createFx } from './fx.js';
 import { PERIODS, createHud } from './hud.js';
-import { dress } from './light.js';
+import { dress, setPicture } from './light.js';
 import { createMatch } from './match.js';
 import { FINISHERS, MOVES, TRICKS, finisherById } from './moves.js';
 import { createRink } from './rink.js';
@@ -108,7 +109,8 @@ const game = {
   label(action, player = 'p1') { if (vs?.two) return (player === 'p2' ? vs.two : vs.one).label(action); return (touch && !livePads().length && document.querySelector(`#touch [data-press="${action}"], #touch [data-hold="${action}"]`)?.textContent) || p1.label(action); },
   applySettings() {
     const s = save.settings, g = graphics();
-    sound.setVolume('music', s.music); sound.setVolume('sfx', s.sfx);
+    setPicture(stage.renderer, s.graphics);
+    sound.setVolume('music', s.music); sound.setVolume('sfx', s.sfx); sound.announcer.setVolume(s.announcer);
     fx.shine(s.sequins); rink.reflect(g.mirror);
     const ratio = params.has('lowres') ? 1 : Math.min(globalThis.devicePixelRatio || 1, g.pixelRatio);
     if (stage.renderer.getPixelRatio() !== ratio) stage.renderer.setPixelRatio(ratio);
@@ -202,6 +204,7 @@ function nextUp() {
 let fight = null, paused = false, order = 0;
 /** `keep`: the ice stays as they left it. */
 function leaveFight(keep = false) {
+  sound.announcer.stop();
   order++;
   if (fight) { unlink(...fight.bodies.map((b) => b.skater)); for (const b of fight.bodies) { b.done(); roster.release(b.entry); } barn.cards(null); }
   fight = null; paused = false; stage.shake = 0;
@@ -267,11 +270,12 @@ const pick = (list) => list[Math.floor(Math.random() * list.length)];
 
 function onEvent(name, d) {
   if (!fight) return;
+  sound.announcer.event(name, d);
   const { match: m, fighters, bodies, cfg } = fight;
   if (d?.a && d?.b) bodyOf(d.b).blow = way(d.a, d.b);
   switch (name) {
     case 'intro': hud.film(true); hud.tale(true); sound.chime(); if (cfg.stage && cfg.mode === 'prix') hud.banner(cfg.stage, { time: 1.6 }); barn.pop(0.2); break;
-    case 'entrance': sound.leap(); later(0.9, () => { sound.land(); sound.applause(0.7); }); if (d === fighters[0]) barn.pop(0.4); break;
+    case 'entrance': sound.leap(); later(0.9, () => { sound.land(d); sound.applause(0.7); }); if (d === fighters[0]) barn.pop(0.4); break;
     case 'ready':
       hud.film(false); hud.tale(false); hud.marks(null); barn.cards(null);
       hud.banner(cfg.mode === 'warmup' ? (run.down ? 'Next!' : 'Warm-up') : d.last ? 'Last period' : `${PERIODS[d.round - 1] ?? 'Skate-off'}${d.round < 4 ? ' period' : ''}`, { time: 1.2 });
@@ -279,16 +283,16 @@ function onEvent(name, d) {
       sound.riff('period');
       break;
     case 'fight': hud.banner('Fight!', { tone: 'red', time: 0.8 }); sound.chime(); break;
-    case 'swing': { const def = d.move?.def; sound.swing(def?.heavy); if (def && ['camelstorm', 'twizzle', 'sweep', 'illusion', 'guillotine'].includes(def.play)) sound.spin(def.seconds * 0.8); if (def?.air) sound.leap(); break; }
-    case 'reach': sound.swing(false); break;
+    case 'swing': { const def = d.move?.def; sound.swing(def?.heavy, d); if (def && ['camelstorm', 'twizzle', 'sweep', 'illusion', 'guillotine'].includes(def.play)) sound.spin(def.seconds * 0.8); if (def?.air) sound.leap(); break; }
+    case 'reach': sound.swing(false, d); break;
     case 'charge': sound.stop(0.7); fx.spray(d.x, d.z, -d.vx * 0.4, -d.vz * 0.4, 0.6); break;
     case 'dodge': case 'burst': case 'run': sound.stop(0.45); fx.spray(d.x, d.z, -d.vx * 0.3, -d.vz * 0.3, 0.45); break;
     case 'stop': sound.stop(1); fx.spray(d.x + d.vx * 0.05, d.z + d.vz * 0.05, d.vx * 0.55, d.vz * 0.55, Math.min(1.2, Math.hypot(d.vx, d.vz) / 6)); break;
     case 'perform': if (d.trick.jump) sound.leap(); else sound.spin(d.trick.seconds * 0.8); break;
-    case 'trick': if (d.trick.jump) { sound.land(); fx.spray(d.f.x, d.f.z, d.f.vx * 0.4, d.f.vz * 0.4, 0.5); } sound.applause(0.3 + 0.7 * Math.min(1, d.worth / 12)); pop(d.f, d.worth < 5 ? `${d.trick.name}, again` : d.trick.name, '#ffd76a'); barn.pop(0.25); if (d.f === fighters[0]) fight.tally.tricks++; break;
+    case 'trick': if (d.trick.jump) { sound.land(d.f); fx.spray(d.f.x, d.f.z, d.f.vx * 0.4, d.f.vz * 0.4, 0.5); } sound.applause(0.3 + 0.7 * Math.min(1, d.worth / 12)); pop(d.f, d.worth < 5 ? `${d.trick.name}, again` : d.trick.name, '#ffd76a'); barn.pop(0.25); if (d.f === fighters[0]) fight.tally.tricks++; break;
     case 'hit': {
       const def = d.move, slap = !def?.heavy && ['slap', 'backhand'].includes(def?.play);
-      if (slap) sound.slap(); else sound.punch(d.heavy || d.amount > 9);
+      if (slap) sound.slap(d.b); else sound.punch(d.heavy || d.amount > 9, d.b);
       if (def?.heavy && def.play !== 'whack') sound.blade(0.8);
       sparkle(d.b, def, d.heavy ? 0.8 : 0.12);
       fight.hitstop = d.heavy ? 0.11 : 0.04;
@@ -302,19 +306,19 @@ function onEvent(name, d) {
       break;
     }
     case 'crown': bodyOf(d.b).skater.crown(); if (d.a === fighters[0]) fight.tally.crowns++; pop(d.b, 'Uncrowned!', '#ffd76a'); sound.tiara(); sound.gasp(); barn.pop(0.4); break;
-    case 'block': sound.block(); if (d.heavy) sound.blade(0.5); fight.hitstop = 0.025; break;
+    case 'block': sound.block(d.b); if (d.heavy) sound.blade(0.5); fight.hitstop = 0.025; break;
     case 'open': pop(d.b, 'Out of breath', '#9fd8ff'); break;
     case 'slip': sound.slip(); fight.hitstop = 0.06; pop(d.b, 'Not today', '#9fd8ff'); barn.pop(0.12); rumble(d.b, 0.1, 0.6, 100); break;
     case 'miss': if (d.b.state === 'dodge') pop(d.b, 'Whiff', '#c3b8dc'); break;
     case 'jumped': pop(d.b, 'Over it!', '#9fd8ff'); barn.pop(0.2); break;
     case 'ducked': pop(d.b, 'Under it!', '#9fd8ff'); barn.pop(0.2); break;
-    case 'clash': { const [x, z] = [(d.a.x + d.b.x) / 2, (d.a.z + d.b.z) / 2]; sound.clash(); fx.clash(x, 1.05, z); pop(d.a, 'Clash!', '#ffe9a8'); fight.hitstop = 0.14; shake(0.1); barn.pop(0.3); break; }
+    case 'clash': { const [x, z] = [(d.a.x + d.b.x) / 2, (d.a.z + d.b.z) / 2]; sound.clash({ x, z }); fx.clash(x, 1.05, z); pop(d.a, 'Clash!', '#ffe9a8'); fight.hitstop = 0.14; shake(0.1); barn.pop(0.3); break; }
     case 'snow': sound.stop(1.2); fx.spray(d.a.x, d.a.z, d.a.vx * 0.7 + way(d.a, d.b)[0] * 5, d.a.vz * 0.7 + way(d.a, d.b)[1] * 5, 1.4); pop(d.b, 'Snowed in', '#cfe6ff'); break;
     case 'wrist': sound.grab(); break;
     case 'broke': sound.grab(); fx.spray(d.b.x, d.b.z, d.b.vx * 0.4, d.b.vz * 0.4, 0.4); pop(d.b, 'Let go of me', '#9fd8ff'); break;
     case 'thrown': sound.spin(0.4); pop(d.b, 'Death spiral', '#ffffff'); sparkle(d.b, null, 0.7); if (d.a === fighters[0]) fight.tally.spirals++; barn.pop(0.4); break;
-    case 'boards': sound.boards(1); fight.hitstop = 0.09; shake(0.16); fx.spray(d.b.x, d.b.z, d.b.vx * 0.5, d.b.vz * 0.5, 0.8); barn.ribbon('INTO THE BOARDS!'); pop(d.b, 'Into the boards', '#ffd76a'); barn.pop(0.5); sound.ooh(1); rumble(d.b, 1, 0.8, 300); break;
-    case 'bump': sound.boards(0.35); break;
+    case 'boards': sound.boards(1, d.b); fight.hitstop = 0.09; shake(0.16); fx.spray(d.b.x, d.b.z, d.b.vx * 0.5, d.b.vz * 0.5, 0.8); barn.ribbon('INTO THE BOARDS!'); pop(d.b, 'Into the boards', '#ffd76a'); barn.pop(0.5); sound.ooh(1); rumble(d.b, 1, 0.8, 300); break;
+    case 'bump': sound.boards(0.35, d.b); break;
     case 'down': later(0.4 / Math.max(0.3, m.scale), () => { sound.fall(); fx.spray(d.b.x, d.b.z, d.b.vx * 0.3, d.b.vz * 0.3, 0.7); }); if (!d.sweep && !d.lies) pop(d.b, 'Mandatory deduction', '#ffffff'); barn.pop(0.5); sound.roar(); shake(0.08); break;
     case 'ready100': sound.ready(); if (human(sideOf(d))) pop(d, 'On their feet', '#ffd76a'); break;
     case 'number': hud.banner(esc(d.def.kit.called), { tone: 'gold', time: 1.3 }); barn.pop(0.8); barn.ribbon(`${d.def.kit.called.toUpperCase()}!`); sound.roar(); sound.riff('rally'); break;
@@ -322,7 +326,8 @@ function onEvent(name, d) {
     case 'lace': sound.gasp(); pop(d, 'My lace!', '#ffc2dc'); break;
     case 'laced': pop(d, 'Reskate allowed', '#8fd0ff'); sound.applause(0.5); break;
     case 'ko':
-      sound.punch(true); sound.blade(1); sound.horn(); sound.roar(); fight.hitstop = 0.16; shake(0.18); barn.pop(1); barn.ribbon('ZERO POINT ZERO!');
+      sound.audio.duck({ to: 0.42, hold: 0.25, back: 0.75 });
+      sound.punch(true, d.b); sound.blade(1); sound.horn(); sound.roar(); fight.hitstop = 0.16; shake(0.18); barn.pop(1); barn.ribbon('ZERO POINT ZERO!');
       sparkle(d.b, null, 1.6); rumble(d.b, 1, 1, 500);
       later(1.1, () => { if (d.b.downed) sound.fall(); });
       break;
@@ -340,7 +345,7 @@ function onEvent(name, d) {
     case 'finisher': hud.prompt(null); hud.film(true); hud.banner(esc(d.finisher.name), { tone: 'gold', time: 1.7 }); sound.heat(1); barn.pop(0.6); break;
     case 'mercy': sound.boo(); later(0.8, () => sound.sob()); break;
     case 'finisherHit': {
-      if (['slap', 'backhand'].includes(d.move)) sound.slap(); else { sound.punch(true); sound.blade(1); }
+      if (['slap', 'backhand'].includes(d.move)) sound.slap(d.b); else { sound.punch(true, d.b); sound.blade(1); }
       fight.hitstop = d.last ? 0.2 : 0.06; shake(d.last ? 0.2 : 0.08);
       sparkle(d.b, MOVES[d.move], d.last ? 2.2 : 0.7);
       if (d.last) { m.slow = 1.3; sound.horn(3); sound.roar(); barn.pop(1); fx.spray(d.b.x, d.b.z, d.b.vx * 0.5, d.b.vz * 0.5, 1); later(1.7, () => sound.fall()); }
@@ -427,6 +432,7 @@ function show(o) { hud.show(false); const s = S.resultsScreen(game, o); open(s);
 function pause() {
   if (!fight || fight.over || paused) return;
   paused = true;
+  sound.announcer.stop();
   sound.heat(0.1);
   const resume = () => { paused = false; open(null); };
   open(S.pauseScreen(game, { onResume: resume, onRestart: run ? null : () => startFight(fight.cfg), onQuit: () => game.mainMenu() }));
@@ -465,7 +471,8 @@ function step(dt) {
   else { front.update(dt); fx.update(dt); sound.crowd(0.16); barn.excite(0.18); }
   rink.look(stage.view.pitch);
   stage.look();
-  barn.update(dt, stage.camera.position);
+  sound.audio.listen(stage.camera, dt);
+  barn.update(dt, stage.camera.position, stage.camera);
   stage.shake *= Math.exp(-dt * 13);
   perf.ms += (performance.now() - p0 - perf.ms) * 0.05;
 }
@@ -475,11 +482,14 @@ function stepFight(dt, took) {
   if (!took && !paused && ['pause', 'moves'].some((k) => p1.has(k) || vs?.one?.has(k) || vs?.two?.has(k))) { pause(); return; }
   if (p1.has('home')) cam.reset();
   if (!paused) {
-    let scale = 1;
-    if (fight.hitstop > 0) { fight.hitstop -= dt; scale = 0.05; }
-    const told = sides.map((s, i) => (fight.over ? NONE : s.control === 'p1' ? (vs?.one ?? p1).intent() : s.control === 'p2' ? vs?.two?.intent() ?? NONE : s.brain(dt * scale * m.scale, fighters[1 - i], m)));
-    const g = m.update(dt * scale, told);
+    // Only freeze the part of this frame that the impact actually covers.
+    const stopped = Math.min(dt, fight.hitstop);
+    fight.hitstop -= stopped;
+    const elapsed = dt - stopped * 0.95;
+    const told = sides.map((s, i) => (fight.over ? NONE : s.control === 'p1' ? (vs?.one ?? p1).intent() : s.control === 'p2' ? vs?.two?.intent() ?? NONE : s.brain(elapsed * m.scale, fighters[1 - i], m)));
+    const g = m.update(elapsed, told);
     if (!fight) return;
+    sound.announcer.update(m);
     for (const d of [...fight.due]) if ((d.s -= dt) <= 0) { fight.due.splice(fight.due.indexOf(d), 1); d.f(); }
     // Within reach of each other they are posed as one, so nothing of either is in the other. (In a death spiral, hand in
     // hand and no more; let go, each is on her own.)
@@ -524,13 +534,11 @@ front.show(castById(save.fighter));
 sound.music('menu');
 open(S.titleScreen(game));
 {
-  let last = null, due = 0;
+  const pace = createPace();
+  document.addEventListener('visibilitychange', pace.reset);
   stage.renderer.setAnimationLoop((now) => {
-    // (No more than sixty a second, however fast the screen is.)
-    if (now < due - 1) return;
-    due = Math.max(due + 1000 / 60, now - 1000 / 60);
-    const dt = last === null ? 0 : Math.min(0.1, Math.max(0, (now - last) / 1000));
-    last = now;
+    if (!pace.due(now)) return;
+    const dt = pace.delta(now);
     if (globalThis.figureh8?.held) return;
     step(dt);
     stage.render();

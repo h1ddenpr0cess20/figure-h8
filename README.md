@@ -21,7 +21,13 @@ npm run dev
 - **The Choreographer**: finishers, paid for in roses.
 - **Options**: difficulty, periods to win, period length, volume, sequins, screen shake and graphics.
 
+Medium and High add color grading, bloom and sharpening. High adds contact shadows. Low skips those effects. Slaps, blade kicks and landings move with the skaters in the stereo field as you turn the camera.
+
+137 recorded calls cover all 15 skaters, from the opening glide to the judges’ decision. The announcer can call a blade clash, a death spiral, a lace repair or a specific finisher. Calls rotate across rematches and the music dips briefly under each line. In Options, set **Announcer** to zero to keep just the rink sounds and music. **Effects** controls the whole rink mix, including the announcer.
+
 ## The cast
+
+Twelve of the fifteen skaters are available from the start.
 
 | Skater | Title | Club | Standing still | At speed | Big number |
 | --- | --- | --- | --- | --- | --- |
@@ -34,6 +40,9 @@ npm run dev
 | Hildy Eisenhauer | The Resurfacer | Alpenglühen | Spinning Blade Kick | Snowplow | Edelweiss, Reprise |
 | Lupe Santacruz | La Cuchilla | Club Relámpago | Spinning Blade Kick | Butterfly Blades | La Última Función |
 | Lance Fontaine | Showtime | Las Vegas On Ice | Spinning Blade Kick | Butterfly Blades | Viva Las Twizzles |
+| Odette Baptiste | The Second Line | Crescent City Ice | Illusion Kick | Triple Axe Kick | Parade Route |
+| Kit Kerr | The B-Side | Sideways SC | Illusion Kick | Butterfly Blades | Tape Hiss |
+| Rafa Vega | The Catch | Pacific Pairs | Spinning Blade Kick | Snowplow | Plus One |
 
 Met by winning the Grand Prix:
 
@@ -115,7 +124,7 @@ npm run build
 - `npm test` runs the unit tests: the cast and the save, the judges, the rules of a bout, whole bouts headless, posing two skaters together, keeping two bodies out of each other, and keeping a costume on the outside of whoever is in it.
 - `node tools/sim.mjs random random 300 senior` plays computer-controlled bouts headless and reports how they went.
 - `node tools/portraits.mjs` takes the cast's portraits again, from a running dev server.
-- `node tools/bake-crowd.mjs` bakes the crowd and the judges again.
+- `node tools/bake-crowd.mjs` regenerates the animated spectators, judges and coaches from the skater models.
 - `?renderer=webgl` forces WebGL 2; `?lowres` draws at one pixel per CSS pixel.
 
 Each skater is posed in a worker of her own. Within reach of each other the two workers trade poses first, and both work out how two bodies can stand there without either being in the other (`src/apart.js`).

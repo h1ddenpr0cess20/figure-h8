@@ -58,7 +58,7 @@ export function selectScreen(game, { title, startId, onPick, onBack, two = false
   draw();
   const step = (by) => { index = (index + by + CAST.length) % CAST.length; game.sound.move(); draw(); };
   return {
-    el: h('div', { class: 'screen' }, head(title, two ? null : purse(save)), h('div', { class: 'cols' }, grid, info), h('div', { class: 'foot shade', html: `${esc(note)} <span class="keys">${kbd(game.label('start', player))} pick ${kbd(game.label('back', player))} back</span>` })),
+    el: h('div', { class: 'screen selection' }, head(title, two ? null : purse(save)), h('div', { class: 'cols' }, grid, info), h('div', { class: 'foot shade', html: `${esc(note)} <span class="keys">${kbd(game.label('start', player))} pick ${kbd(game.label('back', player))} back</span>` })),
     dim: true,
     nav(dir) { const cols = getComputedStyle(grid).gridTemplateColumns.split(' ').length || 4; step({ left: -1, right: 1, up: -cols, down: cols }[dir]); },
     press(name) { if (name === 'start') { pick(); return true; } if (name === 'back') { game.sound.back(); onBack(); return true; } return false; },
@@ -86,7 +86,7 @@ export function optionsScreen(game, onBack) {
   const menu = list([
     turn('Difficulty', 'difficulty', Object.keys(DIFFICULTIES), (v) => DIFFICULTIES[v].name),
     turn('Periods to win', 'rounds', [1, 2, 3], String), turn('Period length', 'time', TIMES, (v) => (v ? `${v} seconds` : 'No clock')),
-    flip('Sequins', 'sequins'), flip('Screen shake', 'shake'), level('Music', 'music'), level('Effects', 'sfx'),
+    flip('Sequins', 'sequins'), flip('Screen shake', 'shake'), level('Music', 'music'), level('Effects', 'sfx'), level('Announcer', 'announcer'),
     turn('Graphics', 'graphics', Object.keys(GRAPHICS), (v) => GRAPHICS[v].name),
     { label: () => (erase ? 'Sure? Everything goes' : 'Erase save'), value: () => (erase ? 'Again to erase' : ''), pick() { if (!erase) { erase = true; return; } erase = false; Object.assign(game.save, freshSave()); set(); } },
     { label: 'Back', pick: onBack },

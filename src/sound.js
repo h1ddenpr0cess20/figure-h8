@@ -1,12 +1,42 @@
-/** Every sound in the arena, made on the spot (the engine's audio.js: no recordings): slaps, steel, ice, sequins, sobbing, and the crowd. */
+/** Engine-synthesized rink effects and score, with recorded play-by-play. */
+import { createAnnouncer } from './announcer.js';
 import { createAudio } from 'madness-engine/audio';
 import { createScore } from './music.js';
 
 const rand = (a, b) => a + Math.random() * (b - a);
 
+// Keep the number of synthesized takes bounded. The listener follows the broadcast camera.
+const hits = {
+  light: ['body', 0.5, 0.28, 0.46],
+  heavy: ['body', 1, 0.48, 0.66],
+  boards: ['hollow', 1, 1.7, 0.78],
+  glass: ['glass', 0.75, 1.2, 0.22],
+  guard: ['leather', 0.75, 0.3, 0.45],
+  blade: ['steel', 0.75, 0.32, 0.27],
+  landing: ['snow', 0.75, 0.24, 0.3],
+};
+const point = (f, y) => f && { x: f.x, y, z: f.z };
+
 export function createSound(settings) {
   let wanted = null, playing = null, score = null, heat = 0, crowd = null, level = 0.1;
-  const audio = createAudio({ storageKey: 'figure-h8.muted', glue: true, volume: { music: settings.music, sfx: settings.sfx }, onWake: () => { begin(); if (wanted) play(wanted); } });
+  const audio = createAudio({ storageKey: 'figure-h8.muted', glue: true, space: 'hall', volume: { music: settings.music, sfx: settings.sfx }, onWake: () => { begin(); if (wanted) play(wanted); } });
+  const announcer = createAnnouncer(audio, settings.announcer);
+  function hit(key, fighter, level = 1, y = 1.3, at = 0) {
+    const [material, hard, size, gain] = hits[key];
+    audio.hit(material, { hard, size, reach: 5, gain: gain * level, position: point(fighter, y), at });
+  }
+  function swing(heavy, fighter) {
+    audio.whoosh({ speed: heavy ? 1 : 0.5, body: 0.44, gain: heavy ? 0.36 : 0.22, position: point(fighter, 1.35), size: 5 });
+  }
+  // Make one set at a time between frames, after the first gesture.
+  audio.onWake(() => {
+    const warm = [...Object.keys(hits).map((key) => () => hit(key)), () => swing(false), () => swing(true)];
+    const next = () => {
+      audio.prepare(warm.shift());
+      if (warm.length) setTimeout(next, 50);
+    };
+    setTimeout(next, 50);
+  });
   /** The crowd: the noise of ten thousand people is noise, with the vowels of it moving about. */
   function begin() {
     const { ctx, noise, sfx } = audio, out = ctx.createGain();
@@ -19,12 +49,12 @@ export function createSound(settings) {
   const glide = (param, v, k = 0.2) => param.setTargetAtTime(v, audio.ctx.currentTime, k);
 
   const s = {
-    audio, wake: () => audio.wake(), music: play,
+    audio, announcer, wake: () => audio.wake(), music: play,
     heat(v) { heat = v; score?.heat(v); },
     stopMusic(fade) { wanted = playing = null; score?.stop(fade); },
     riff(id, delay) { if (audio.ctx) { score ??= createScore(audio.ctx, audio.music, audio.noise); score.riff(id, delay); } },
     setVolume: (which, v) => audio.setVolume(which, v),
-    toggleMute: () => audio.setMuted(!audio.muted),
+    toggleMute() { audio.setMuted(!audio.muted); announcer.muteChanged(); },
     /** How loud they are, 0..1; higher in the throat, the louder. */
     crowd(v) { level = v; if (crowd) { glide(crowd.out.gain, 0.02 + 0.3 * v * v + 0.05 * v, 0.35); for (const c of crowd.voices) glide(c.f.frequency, c.freq * (0.85 + 0.45 * v), 0.4); } },
     /** All at once: "ohhh", for a big one. */
@@ -36,32 +66,40 @@ export function createSound(settings) {
     /** Ten thousand people breathing in. */
     gasp() { burst({ length: 0.5, type: 'bandpass', freq: 900, q: 0.9, gain: 0.28, sweep: 2100 }); },
 
-    swing(heavy) { burst({ length: heavy ? 0.26 : 0.14, type: 'bandpass', freq: heavy ? 420 : 700, q: 1.1, gain: heavy ? 0.24 : 0.13, sweep: heavy ? 1100 : 1500 }); },
+    swing,
     /** An open hand, all rings. */
-    slap() { burst({ length: 0.05, type: 'bandpass', freq: 2100, q: 0.8, gain: 0.8, sweep: 900 }); burst({ length: 0.11, type: 'highpass', freq: 1500, gain: 0.32 }); tone({ freq: 240, to: 120, length: 0.06, type: 'triangle', gain: 0.24 }); },
-    /** A skate, with somebody in it. */
-    punch(heavy) {
-      burst({ length: 0.035, type: 'highpass', freq: 1900, gain: heavy ? 0.55 : 0.34 });
-      burst({ length: heavy ? 0.14 : 0.08, type: 'lowpass', freq: heavy ? 1500 : 1900, gain: heavy ? 0.85 : 0.5, sweep: 260 });
-      tone({ freq: heavy ? 135 : 165, to: heavy ? 42 : 70, length: heavy ? 0.26 : 0.12, type: 'sine', gain: heavy ? 0.75 : 0.4 });
-      if (heavy) burst({ at: 0.02, length: 0.1, type: 'bandpass', freq: 900, q: 2, gain: 0.3 });
+    slap(fighter) { hit('light', fighter, 0.65, 1.55); burst({ length: 0.05, type: 'bandpass', freq: 2100, q: 0.8, gain: 0.8, sweep: 900 }); burst({ length: 0.11, type: 'highpass', freq: 1500, gain: 0.32 }); tone({ freq: 240, to: 120, length: 0.06, type: 'triangle', gain: 0.24 }); },
+    /** A blow landing (a skate, with somebody in it): a dull thud through the body, a sharp smack over it, and never twice the same. */
+    punch(heavy, fighter) {
+      const [material, hard, size, gain] = hits[heavy ? 'heavy' : 'light'], k = rand(0.8, 1.1);
+      audio.hit(material, { hard, size, reach: 5, gain: gain * k, rate: rand(0.9, 1.07), position: point(fighter, 1.3) });
+      // The smack: short and bright, a little higher or lower each time, with the knuckles a few milliseconds behind.
+      burst({ length: heavy ? rand(0.016, 0.024) : rand(0.01, 0.016), type: 'bandpass', freq: rand(1600, 2900), q: rand(0.7, 1.1), gain: (heavy ? 0.42 : 0.3) * k });
+      burst({ at: rand(0.003, 0.009), length: 0.008, type: 'highpass', freq: rand(3800, 5200), gain: (heavy ? 0.12 : 0.08) * k });
+      // The weight: muffled and over almost at once. A heavy one lands in the chest.
+      burst({ length: heavy ? rand(0.11, 0.15) : rand(0.06, 0.09), type: 'lowpass', freq: heavy ? rand(240, 320) : rand(320, 420), gain: (heavy ? 0.5 : 0.3) * k, sweep: heavy ? 110 : 160 });
+      if (heavy) tone({ freq: rand(62, 76), to: rand(48, 56), length: rand(0.09, 0.12), type: 'sine', gain: 0.3 * k, attack: 0.002 });
     },
-    block() { burst({ length: 0.09, type: 'lowpass', freq: 800, gain: 0.42, sweep: 240 }); tone({ freq: 120, to: 70, length: 0.09, type: 'sine', gain: 0.22 }); },
+    block(fighter) { hit('guard', fighter); tone({ freq: 120, to: 70, length: 0.09, type: 'sine', gain: 0.18 }); },
     slip() { burst({ length: 0.2, type: 'bandpass', freq: 1300, q: 1.6, gain: 0.26, sweep: 380 }); jingle([79, 86], { step: 0.05, type: 'triangle', length: 0.18, gain: 0.07 }); },
     grab() { for (let i = 0; i < 3; i++) burst({ at: i * 0.045, length: 0.08, type: 'bandpass', freq: rand(500, 1100), q: 0.9, gain: 0.24 }); },
     /** A blade, and how long it rings. */
     blade(k = 1) { for (const [f, g] of [[2380, 0.12], [3710, 0.08], [5240, 0.05]]) tone({ freq: f * rand(0.98, 1.02), to: f * 0.99, length: 0.5 * k, type: 'sine', gain: g * k }); burst({ length: 0.06, type: 'highpass', freq: 4200, gain: 0.24 * k }); },
     /** Two of them, on each other. */
-    clash() { for (const [f, g] of [[1630, 0.16], [2470, 0.15], [3390, 0.11], [4870, 0.08], [6110, 0.05]]) tone({ freq: f, to: f * 0.985, length: 1.1, type: 'triangle', gain: g }); burst({ length: 0.12, type: 'highpass', freq: 3000, gain: 0.55 }); },
+    clash(fighter) { hit('blade', fighter, 1.6); hit('blade', fighter, 0.85, 1.05, 0.025); burst({ length: 0.12, type: 'highpass', freq: 3000, gain: 0.36 }); },
     /** Round and round, and faster. */
     spin(length = 1.2) { for (let i = 0; i < 9; i++) burst({ at: length * (i / 9) ** 0.8, length: 0.13, type: 'bandpass', freq: 700 + i * 130, q: 1.6, gain: 0.07 + i * 0.012, sweep: 1500 + i * 120 }); },
     /** Off the ice, and back on it. */
     leap() { burst({ length: 0.09, type: 'highpass', freq: 2100, gain: 0.3 }); burst({ at: 0.05, length: 0.3, type: 'bandpass', freq: 500, q: 1, gain: 0.12, sweep: 1500 }); },
-    land() { tone({ freq: 95, to: 48, length: 0.16, type: 'sine', gain: 0.45 }); burst({ length: 0.3, type: 'highpass', freq: 2600, gain: 0.22, sweep: 1300 }); },
+    land(fighter) { hit('landing', fighter, 1, 0.04); hit('blade', fighter, 0.45, 0.04); tone({ freq: 95, to: 48, length: 0.16, type: 'sine', gain: 0.45 }); burst({ length: 0.3, type: 'highpass', freq: 2600, gain: 0.22, sweep: 1300 }); },
     /** Sequins, going everywhere. */
     shimmer(k = 1) { for (let i = 0; i < 9 * k; i++) tone({ at: rand(0.02, 0.5), freq: rand(4200, 8600), length: 0.05, type: 'sine', gain: 0.022 }); },
     /** Somebody, into the boards. */
-    boards(k = 1) { tone({ freq: 92, to: 38, length: 0.42, type: 'sine', gain: 0.85 * k }); burst({ length: 0.22, type: 'lowpass', freq: 750, gain: 0.8 * k, sweep: 140 }); tone({ freq: 210, to: 150, length: 0.16, type: 'triangle', gain: 0.3 * k }); },
+    boards(k = 1, fighter) {
+      hit('boards', fighter, k, 0.9);
+      hit('glass', fighter, k, 1.8, 0.035);
+      tone({ freq: 92, to: 38, length: 0.42, type: 'sine', gain: 0.62 * k });
+    },
     /** Why. Why. Why. */
     sob() { for (let i = 0; i < 3; i++) { const at = 0.2 + i * 0.75; tone({ at, freq: rand(620, 700), to: 430, length: 0.5, type: 'triangle', gain: 0.12, vibrato: 8 }); burst({ at: at + 0.55, length: 0.12, type: 'bandpass', freq: 1500, q: 2, gain: 0.07, sweep: 2600 }); } },
     body() { tone({ freq: 105, to: 44, length: 0.24, type: 'sine', gain: 0.75 }); burst({ length: 0.13, type: 'lowpass', freq: 950, gain: 0.7, sweep: 200 }); burst({ at: 0.02, length: 0.06, type: 'bandpass', freq: 1700, q: 1.2, gain: 0.3 }); },
