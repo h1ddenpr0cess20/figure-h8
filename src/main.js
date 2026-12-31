@@ -15,6 +15,7 @@ import '@fontsource/barlow-condensed/latin-800-italic.css';
 import * as GFX from 'madness-engine/gfx';
 import { createStage } from 'madness-engine/stage';
 
+import { createPace } from './pace.js';
 import { createBarn } from './barn.js';
 import { createBody } from './body.js';
 import { FIGHT_VIEW, createCamera } from './camera.js';
@@ -471,7 +472,7 @@ function step(dt) {
   rink.look(stage.view.pitch);
   stage.look();
   sound.audio.listen(stage.camera, dt);
-  barn.update(dt, stage.camera.position);
+  barn.update(dt, stage.camera.position, stage.camera);
   stage.shake *= Math.exp(-dt * 13);
   perf.ms += (performance.now() - p0 - perf.ms) * 0.05;
 }
@@ -481,10 +482,12 @@ function stepFight(dt, took) {
   if (!took && !paused && ['pause', 'moves'].some((k) => p1.has(k) || vs?.one?.has(k) || vs?.two?.has(k))) { pause(); return; }
   if (p1.has('home')) cam.reset();
   if (!paused) {
-    let scale = 1;
-    if (fight.hitstop > 0) { fight.hitstop -= dt; scale = 0.05; }
-    const told = sides.map((s, i) => (fight.over ? NONE : s.control === 'p1' ? (vs?.one ?? p1).intent() : s.control === 'p2' ? vs?.two?.intent() ?? NONE : s.brain(dt * scale * m.scale, fighters[1 - i], m)));
-    const g = m.update(dt * scale, told);
+    // Only freeze the part of this frame that the impact actually covers.
+    const stopped = Math.min(dt, fight.hitstop);
+    fight.hitstop -= stopped;
+    const elapsed = dt - stopped * 0.95;
+    const told = sides.map((s, i) => (fight.over ? NONE : s.control === 'p1' ? (vs?.one ?? p1).intent() : s.control === 'p2' ? vs?.two?.intent() ?? NONE : s.brain(elapsed * m.scale, fighters[1 - i], m)));
+    const g = m.update(elapsed, told);
     if (!fight) return;
     sound.announcer.update(m);
     for (const d of [...fight.due]) if ((d.s -= dt) <= 0) { fight.due.splice(fight.due.indexOf(d), 1); d.f(); }
@@ -531,13 +534,11 @@ front.show(castById(save.fighter));
 sound.music('menu');
 open(S.titleScreen(game));
 {
-  let last = null, due = 0;
+  const pace = createPace();
+  document.addEventListener('visibilitychange', pace.reset);
   stage.renderer.setAnimationLoop((now) => {
-    // (No more than sixty a second, however fast the screen is.)
-    if (now < due - 1) return;
-    due = Math.max(due + 1000 / 60, now - 1000 / 60);
-    const dt = last === null ? 0 : Math.min(0.1, Math.max(0, (now - last) / 1000));
-    last = now;
+    if (!pace.due(now)) return;
+    const dt = pace.delta(now);
     if (globalThis.figureh8?.held) return;
     step(dt);
     stage.render();

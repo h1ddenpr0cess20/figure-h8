@@ -3,6 +3,7 @@
  * the clock over center ice, the judges at their table, and a sofa to wait for them on. The people are baked (tools/bake-crowd.mjs) and drawn many at a time; who is on their feet
  * is only how many of the sitting ones are drawn and how many of the standing.
  */
+import { crowdView } from './crowd-view.js';
 import { RINK, along, round } from './plan.js';
 import { geometry, strip, texture } from './rink.js';
 import { DISPLAY, words } from './ads.js';
@@ -87,7 +88,7 @@ export async function createBarn(GFX, scene, { full = 1 } = {}) {
       bank.fans.push({ at: [q.x + q.nx * 0.05, t.y, q.z + q.nz * 0.05, yaw + rand(-0.25, 0.25)], who: u < 0.32 ? 'varsity' : u < 0.62 ? 'henley' : 'knit', level, tint: FANS[Math.floor(rand(0, FANS.length))], bright: rand(0.26, 0.44) * (t.name === 'upper' ? 0.48 : 1 - t.r * 0.036), tone: rand(0.45, 1.2), size: rand(0.9, 1.035), keen: rand(), stand: rand() < 0.55 ? 'cheer' : 'yell' });
     }
   }
-  const color = new GFX.Color(), groups = [];
+  const color = new GFX.Color(), groups = [], view = crowdView(GFX);
   const seatMesh = (list) => { const m = new GFX.InstancedMesh(chair, seatBlue, list.length); for (const s of list) m.add(...s, 1, [0.42, 0.42, 0.42]); m.update(); return m; };
   for (const b of blocks.values()) {
     const block = new GFX.Group();
@@ -256,7 +257,8 @@ export async function createBarn(GFX, scene, { full = 1 } = {}) {
       if (list) cards.forEach((c, k) => { const { g } = c; g.fillStyle = '#ffffff'; g.fillRect(0, 0, 256, 192); g.fillStyle = tint; g.fillRect(0, 0, 256, 22); g.fillStyle = '#d9d2e6'; g.fillRect(24, 104, 208, 4); words(g, list[k].technical.toFixed(1), 128, 66, 200, 80, { fill: '#17131f' }); words(g, list[k].artistic.toFixed(1), 128, 152, 200, 80, { fill: '#17131f' }); c.map.needsUpdate = true; c.up = -0.35 - k * 0.22; });
     },
     /** Once a frame. `eye` is where the camera is: a block it is in the middle of is not drawn. */
-    update(dt, eye) {
+    update(dt, eye, camera) {
+      view.aim(camera);
       time += dt;
       noise += (want - noise) * (1 - Math.exp(-dt * (noise > want ? 0.5 : 2)));
       const outside = Math.abs(eye.x) > HX - 0.5 || Math.abs(eye.z) > HZ - 0.5;
@@ -270,9 +272,9 @@ export async function createBarn(GFX, scene, { full = 1 } = {}) {
           const edge = p.energy * p.energy * 1.05;
           let lo = 0, hi = p.fans.length;
           while (lo < hi) { const m = (lo + hi) >> 1; if (p.fans[m].keen < edge) lo = m + 1; else hi = m; }
-          const up = lo;
+          const up = view.count(p.fans, lo, true), seated = view.count(p.fans, lo, false);
           for (const m of p.up) { m.count = up; m.visible = up > 0; m.position.y = Math.max(0, Math.sin(time * p.pace + p.beat)) * 0.075 * p.energy; }
-          for (const m of p.sit) { m.count = p.fans.length - up; m.visible = m.count > 0; m.position.y = 0.012 * Math.sin(time * 2.1 + p.beat); }
+          for (const m of p.sit) { m.count = seated; m.visible = m.count > 0; m.position.y = 0.012 * Math.sin(time * 2.1 + p.beat); }
         }
       }
       for (const j of panel) for (const m of j.meshes) m.position.y = 0.006 * Math.sin(time * 1.6 + j.beat);

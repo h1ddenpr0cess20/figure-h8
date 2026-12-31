@@ -1,7 +1,7 @@
 /**
  * A skater as the page has her: her meshes, and a wire to the worker that builds and moves her (skater.worker.js). She is
  * posed with the last thing asked for whenever her thread is free, so a slow computer sees her move in bigger steps and
- * the game itself never waits. Each mesh is also hung, on the same points, in `mirror`: the skater upside down under the ice.
+ * her position on the ice follows the simulation every frame. Each mesh is also hung, on the same points, in `mirror`: the skater upside down under the ice.
  */
 
 /** What is on her head, by the engine's names for it. */
@@ -20,6 +20,7 @@ export function createSkater(GFX, { design = {} }) {
   for (const g of [rod, glint]) g.matrixAutoUpdate = false;
   const textures = new Map(), materials = new Map(), meshes = new Map();
   let order = [], version = -1, busy = true, back = null, want = null, freeze = false, using = null, mate = null, since = 0, heldAt = 0, settle = null, fail = null;
+  let requested = null, placed = null, location = 0, sentAt = 0, shownAt = -1;
   const v = new GFX.Vector3(), tilt = new GFX.Euler();
 
   function texture({ id, image, set, repeat }) {
@@ -126,6 +127,12 @@ export function createSkater(GFX, { design = {} }) {
 
   function place(g, [x, z, yaw, ahead = 0, aside = 0]) { g.position.set(x, 0, z); g.rotation.set(ahead, yaw, -aside, 'YXZ'); }
 
+  function move(root) {
+    placed = root;
+    for (const g of [group, mirror]) place(g, root);
+    if (api.stood) api.stood.root = root;
+  }
+
   /** One of two: neither is shown till both can be, or they would be a frame apart. */
   function posed(d) {
     busy = false;
@@ -150,10 +157,14 @@ export function createSkater(GFX, { design = {} }) {
       back = using;
       using = d.points;
     } else back = d.points;
-    for (const g of [group, mirror]) place(g, d.root);
     for (const g of [body, under]) { g.position.y = d.body[0]; g.scale.setScalar(d.body[1]); }
     for (const g of [rod, glint]) { g.visible = Boolean(d.baton); if (d.baton) { g.matrix.fromArray(d.baton); g.matrixWorldNeedsUpdate = true; } }
     api.stood = { matrices: d.matrices, root: d.root, body: d.body, pivots: api.skeleton.pivots, girth: api.girth };
+    // Never rewind to the position the worker saw. After a cut, wait for
+    // the first pose from the new location before moving the skater there.
+    if (sentAt === location) move(requested ?? d.root);
+    else move(shownAt === sentAt ? placed : d.root);
+    shownAt = sentAt;
     send();
   }
   function send() {
@@ -162,7 +173,7 @@ export function createSkater(GFX, { design = {} }) {
       // (Both together, or not at all.)
       if (!mate) { want.pair = null; } else if (!mate.free(want.pair)) return; else if (!want.pair.going) { want.pair.going = true; mate.send(); }
     }
-    busy = true;
+    busy = true; sentAt = location;
     worker.postMessage({ op: 'pose', ...want, pair: want.pair && { turn: want.pair.turn, first: want.first }, freeze, back }, back ? [back] : []);
     want = null; freeze = false; back = null;
   }
@@ -189,6 +200,9 @@ export function createSkater(GFX, { design = {} }) {
       // (Whatever became of the other half, nobody stands about for it.)
       if (api.held && performance.now() - heldAt > 700) api.settle();
       api.down = down;
+      if (!requested || Math.hypot(root[0] - requested[0], root[1] - requested[1]) > 1) location++;
+      requested = root;
+      if (shownAt === location) move(root);
       want = { state, root, bend, aim, down, clock, armed, pair, first, foe: foe?.stood ?? null };
       send();
     },
