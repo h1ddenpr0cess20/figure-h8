@@ -326,7 +326,7 @@ function onEvent(name, d) {
     case 'lace': sound.gasp(); pop(d, 'My lace!', '#ffc2dc'); break;
     case 'laced': pop(d, 'Reskate allowed', '#8fd0ff'); sound.applause(0.5); break;
     case 'ko':
-      sound.knockout();
+      sound.audio.duck({ to: 0.42, hold: 0.25, back: 0.75 });
       sound.punch(true, d.b); sound.blade(1); sound.horn(); sound.roar(); fight.hitstop = 0.16; shake(0.18); barn.pop(1); barn.ribbon('ZERO POINT ZERO!');
       sparkle(d.b, null, 1.6); rumble(d.b, 1, 1, 500);
       later(1.1, () => { if (d.b.downed) sound.fall(); });
